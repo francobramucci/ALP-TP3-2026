@@ -56,10 +56,49 @@ stepCommStar c    = stepComm c >>= \c' -> stepCommStar c'
 
 -- Evalua un paso de un comando
 stepComm :: MonadState m => Comm -> m Comm
-stepComm = undefined
+stepComm Skip = return Skip
+stepComm (Let x e) = do v <- evalExp e
+                        update x v
+                        return Skip
+stepComm (Seq Skip c1) = return c1
+stepComm (Seq c0 c1) = do c0' <- stepComm c0
+                          return (Seq c0' c1)
+stepComm (IfThenElse b c0 c1) = do v <- evalExp b
+                                   return (if v then c0 else c1)
+stepComm (Repeat b c) = return (Seq c (IfThenElse b Skip (Repeat b c)))
 
 -- Evalua una expresion
 evalExp :: MonadState m => Exp a -> m a
-evalExp = undefined
+evalExp (Const nv) = return nv;
+evalExp (Var x) = lookfor x;
+evalExp (UMinus e) = evalExp e >>= (\x -> return (-x))
+evalExp (Plus e0 e1) = evalBinOp e0 e1 (+)
+evalExp (Minus e0 e1) = evalBinOp e0 e1 (-)
+evalExp (Times e0 e1) = evalBinOp e0 e1 (*)
+evalExp (Div e0 e1) = evalBinOp e0 e1 (div)
+evalExp (VarInc x) = do old <- lookfor x
+                        let new = old + 1
+                        update x new
+                        return new
+evalExp (VarDec x) = do old <- lookfor x
+                        let new = old - 1
+                        update x new
+                        return new
+evalExp BTrue = return True
+evalExp BFalse = return False
+evalExp (Lt e0 e1) = evalBinOp e0 e1 (<)
+evalExp (Gt e0 e1) = evalBinOp e0 e1 (>)
+evalExp (Eq e0 e1) = evalBinOp e0 e1 (==)
+evalExp (NEq e0 e1) = evalBinOp e0 e1 (/=)
+evalExp (And p0 p1) = evalBinOp p0 p1 (&&)
+evalExp (Or p0 p1) = evalBinOp p0 p1 (||)
+evalExp (Not p) = evalExp p >>= (\x -> return (not x))
+
+evalBinOp :: MonadState m => Exp a -> Exp a -> (a -> a -> b) -> m b
+evalBinOp e0 e1 op = do v0 <- evalExp e0
+                        v1 <- evalExp e1
+                        return (v0 `op` v1)
+
+
 
 

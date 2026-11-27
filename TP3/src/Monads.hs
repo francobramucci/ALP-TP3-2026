@@ -1,6 +1,6 @@
 module Monads where
 
-import           AST
+import AST
 
 -- Clases de mónadas que proveen las operaciones necesarias
 -- para implementar los evaluadores.
